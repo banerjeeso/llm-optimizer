@@ -17,10 +17,9 @@ client.print_summary()
 # 💰 Total cost: $0.000842  |  Total saved: $0.007580  (90% savings)
 ```
 
-![tests](https://img.shields.io/badge/tests-172%20passing-brightgreen) ![python](https://img.shields.io/badge/python-3.10%2B-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+![tests](https://img.shields.io/badge/tests-234%20passing-brightgreen) ![python](https://img.shields.io/badge/python-3.10%2B-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
-> **v0.4.0** — budget enforcement, output cache, semantic cache, Bedrock cachePoint translation,
-> few-shot selector, JSON auto-correction, streaming analytics. See [CHANGELOG](#changelog).
+> **v0.4.3** — Bedrock Converse API (Nova, Mistral, Llama support), Document Parser (PDF/DOCX/XLSX to Markdown), tracker cost_saved fix. See [CHANGELOG](#changelog).
 
 ---
 
@@ -37,6 +36,8 @@ client.print_summary()
 - [Available Models](#available-models)
 - [Test Suite](#test-suite)
 - [Project Structure](#project-structure)
+- [v0.4.3 — What's New](#v0.4.3--whats-new)
+- [Local Model Support](#19--local-model-support--ollama-lm-studio-vllm-llamacpp)																				 
 - [Changelog](#changelog)
 
 ---
@@ -827,6 +828,10 @@ tests/
 
 ## Changelog
 
+### v0.4.3
+
+-  Bedrock Converse API (Nova, Mistral, Llama support), Document Parser (PDF/DOCX/XLSX to Markdown), tracker cost_saved fix
+
 ### v0.4.2
 
 - Sanitize docs, examples, and tests — replace org-specific AWS profile names with generic placeholders; Bedrock integration tests read `AWS_PROFILE` from the environment
@@ -834,6 +839,16 @@ tests/
 ### v0.4.1
 
 - BUG FIX
+
+### v0.4.1
+
+- **Bedrock Converse API** — unified format for Claude, Nova, Titan, Llama, Mistral on Bedrock. `BedrockConverseClient` and `make_converse_client()` factory. Streaming supported. 11 model IDs in registry across 5 families.
+- **Document Parser** — PDF, DOCX, XLSX, CSV, TXT to structured Markdown. Page limit, token limit, multi-document formatting, bytes input. Zero lossy compression — full content extraction.
+- **Tracker fix** — `cost_saved` parameter correctly recorded for output cache hits. `Total Saved` in `print_summary()` now shows accurately.
+- `[documents]` install extra added: `pip install llm-optimizer[documents]`
+- 34 new unit tests (all mocked — no real AWS calls or file dependencies)
+
+---
 
 ### v0.4.0 — Major Feature Release
 
@@ -910,6 +925,364 @@ tests/
 - Document compression — smart and truncate strategies
 - Cost tracking with JSONL persistence
 - 36 unit tests
+
+
+---
+
+## v0.4.3 — What's New
+
+### 17. 🔀 Bedrock Converse API — route across all model families
+
+The standard Bedrock InvokeModel API requires a different request format for each model family. The Converse API solves this with one unified format that works across Claude, Nova, Titan, Llama, Mistral, and any future Bedrock model.
+
+**What this enables:**
+- Route cheap simple tasks to Nova Micro (Amazon's cheapest model)
+- Route complex tasks to Claude Sonnet
+- Switch model families with one config change — no code rewrite
+
+```python
+from llm_optimizer.bedrock_converse import make_converse_client, CONVERSE_MODELS
+
+client = make_converse_client(
+    profile_name="xxxxxx",
+    region="xxxxxx",
+    discount_pct=16.0,
+)
+
+# Claude — same quality, via Converse API
+response = client.complete(
+    messages=[{"role": "user", "content": "Summarize this contract"}],
+    model_id=CONVERSE_MODELS["claude-sonnet-4-6"],
+    system="You are a legal analyst.",
+)
+
+# Nova Micro — Amazon's cheapest model for simple tasks
+response = client.complete(
+    messages=[{"role": "user", "content": "Is this spam?"}],
+    model_id=CONVERSE_MODELS["nova-micro"],
+)
+
+# Mistral Small — significantly cheaper than Haiku for rote tasks
+response = client.complete(
+    messages=[{"role": "user", "content": "Classify this email"}],
+    model_id=CONVERSE_MODELS["mistral-small"],
+)
+
+# Stream any model — same call
+for chunk in client.stream(messages=[...], model_id=CONVERSE_MODELS["nova-pro"]):
+    print(chunk, end="", flush=True)
+```
+
+**Supported models (all via Converse API):**
+
+| Key | Model ID | Provider | Notes |
+|---|---|---|---|
+| `claude-haiku-4-5` | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Anthropic | Fast, cheap |
+| `claude-sonnet-4-5` | `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Anthropic | Best all-rounder |
+| `claude-sonnet-4-6` | `us.anthropic.claude-sonnet-4-6` | Anthropic | Org standard |
+| `claude-opus-4-5` | `us.anthropic.claude-opus-4-5-20251101-v1:0` | Anthropic | Expert tasks |
+| `nova-micro` | `us.amazon.nova-micro-v1:0` | Amazon | Cheapest — text only |
+| `nova-lite` | `us.amazon.nova-lite-v1:0` | Amazon | Multimodal |
+| `nova-pro` | `us.amazon.nova-pro-v1:0` | Amazon | Most capable Nova |
+| `mistral-small` | `us.mistral.mistral-small-2402-v1:0` | Mistral AI | Cheap rote tasks |
+| `mistral-large` | `us.mistral.mistral-large-2402-v1:0` | Mistral AI | Complex reasoning |
+| `llama-3-70b` | `us.meta.llama3-3-70b-instruct-v1:0` | Meta | Open weights |
+| `llama-3-8b` | `us.meta.llama3-1-8b-instruct-v1:0` | Meta | Lightweight |
+
+**Converse API vs InvokeModel:**
+
+| | `bedrock.py` (InvokeModel) | `bedrock_converse.py` (Converse) |
+|---|---|---|
+| Claude models | ✅ | ✅ |
+| Nova / Titan | ❌ | ✅ |
+| Mistral | ❌ | ✅ |
+| Llama | ❌ | ✅ |
+| Caching | ✅ cachePoint | ✅ cacheConfig |
+| Streaming | ✅ | ✅ |
+
+**Note:** Before using non-Claude models, verify they are enabled in your Bedrock account:
+
+```bash
+aws bedrock list-foundation-models \
+  --profile xxxxxx \
+  --region xxxxxxxx \
+  --query "modelSummaries[?contains(modelId, 'nova')].[modelId]" \
+  --output table
+```
+
+---
+
+### 18. 📄 Document Parser — PDF, DOCX, XLSX to Markdown
+
+Converts documents to clean, structured Markdown before sending to any LLM. Raw PDFs and Word documents cannot be sent directly — this module extracts their content into a format the LLM can actually reason about, preserving headings, tables, lists, and code blocks.
+
+**Install dependencies:**
+
+```bash
+pip install pypdf python-docx openpyxl
+# or
+pip install llm-optimizer[documents]
+```
+
+**Basic usage:**
+
+```python
+from llm_optimizer.document_parser import parse_document, parse_documents_for_prompt
+
+# Parse a single document
+doc = parse_document("contract.pdf")
+print(doc.markdown)        # structured Markdown
+print(doc.token_estimate)  # estimated tokens
+print(doc.page_count)      # number of pages
+
+# Parse multiple documents and combine for prompt injection
+context = parse_documents_for_prompt([
+    "report.pdf",
+    "data.xlsx",
+    "notes.docx",
+])
+
+# Inject into your request
+response = client.complete(
+    messages=[{"role": "user", "content": "Summarize the key findings"}],
+    system=context,
+)
+```
+
+**Parse from bytes (S3, uploads, APIs):**
+
+```python
+from llm_optimizer.document_parser import DocumentParser
+
+parser = DocumentParser()
+
+with open("contract.pdf", "rb") as f:
+    doc = parser.parse_bytes(f.read(), file_type="pdf", source="contract.pdf")
+
+print(doc.markdown)
+```
+
+**What each format produces:**
+
+| Format | What the parser preserves |
+|---|---|
+| PDF | Page-by-page text with `### Page N` headers. Hyphenated line breaks fixed. |
+| DOCX | `# ## ###` headings, `- bullet` lists, `\| Markdown \| tables \|` |
+| XLSX | One `## Sheet: name` section per sheet, full Markdown table per sheet |
+| CSV | Markdown table with header row and separator |
+| TXT / MD | Passthrough — returned as-is with light whitespace cleanup |
+
+**Token budget and page limit:**
+
+```python
+from llm_optimizer.document_parser import DocumentParser
+
+# Limit output to 4,000 tokens
+parser = DocumentParser(max_tokens=4000)
+doc = parser.parse("large_report.pdf")
+
+# Only first 20 pages of a long PDF
+parser = DocumentParser(max_pages=20)
+doc = parser.parse("annual_report.pdf")
+```
+
+**Multiple documents with clear headers:**
+
+```python
+parser = DocumentParser()
+context = parser.to_llm_content([
+    "contract.pdf",
+    "amendments.docx",
+    "pricing.xlsx",
+])
+# Output:
+# ## Document: contract.pdf
+# # Master Services Agreement
+# ...
+# ---
+# ## Document: amendments.docx
+# ...
+```
+
+---
+
+## Updated Installation
+
+```bash
+# Core library (Anthropic only)
+pip install llm-optimizer
+
+# With AWS Bedrock + Converse API
+pip install llm-optimizer[bedrock]
+
+# With document parsing (PDF, DOCX, XLSX)
+pip install llm-optimizer[documents]
+
+# With exact token counting
+pip install llm-optimizer[tiktoken]
+
+# Everything
+pip install llm-optimizer[all]
+```
+
+---
+
+---
+
+### 19. 🖥️ Local Model Support — Ollama, LM Studio, vLLM, llama.cpp
+
+Run any local LLM through the same wrapper. Works with any server that
+exposes an OpenAI-compatible endpoint — no cloud, no API keys, no billing.
+
+**Install a local server first:**
+
+```bash
+# Ollama (recommended — easiest setup)
+brew install ollama          # macOS
+# or download from ollama.ai
+
+ollama pull llama3           # download Llama 3
+ollama pull mistral          # download Mistral
+ollama pull gemma2           # download Gemma 2
+ollama serve                 # start the server
+```
+
+**Use with llm-optimizer:**
+
+```python
+from llm_optimizer import OptimizedClient, Provider
+from llm_optimizer.local import make_local_client
+
+# Ollama
+client = OptimizedClient(
+    local_client=make_local_client(
+        base_url="http://localhost:11434/v1",
+        model="llama3",
+    ),
+    preferred_provider=Provider.LOCAL,
+    enable_output_cache=True,    # cache hits still work
+    enable_optimization=True,   # prompt optimization still works
+)
+
+response = client.complete(
+    messages=[{"role": "user", "content": "Summarize this document"}],
+    system="You are a helpful assistant.",
+)
+print(response.content[0].text)
+```
+
+**Convenience factories for each server:**
+
+```python
+from llm_optimizer.local import (
+    make_ollama_client,
+    make_lmstudio_client,
+    make_vllm_client,
+    make_local_client,
+)
+
+# Ollama (localhost:11434)
+client = OptimizedClient(
+    local_client=make_ollama_client(model="llama3"),
+    preferred_provider=Provider.LOCAL,
+)
+
+# LM Studio (localhost:1234)
+client = OptimizedClient(
+    local_client=make_lmstudio_client(model="mistral-7b-instruct"),
+    preferred_provider=Provider.LOCAL,
+)
+
+# vLLM — self-hosted GPU server
+client = OptimizedClient(
+    local_client=make_vllm_client(
+        model="meta-llama/Llama-3-70b-instruct",
+        host="your-gpu-server.internal",
+        port=8000,
+    ),
+    preferred_provider=Provider.LOCAL,
+)
+
+# Any custom OpenAI-compatible endpoint
+client = OptimizedClient(
+    local_client=make_local_client(
+        base_url="http://your-server:8080/v1",
+        model="your-model-name",
+        api_key="optional-key",
+    ),
+    preferred_provider=Provider.LOCAL,
+)
+```
+
+**Supported local servers:**
+
+| Server | Default Port | Notes |
+|---|---|---|
+| Ollama | 11434 | `ollama pull <model>` then `ollama serve` |
+| LM Studio | 1234 | Enable API server in LM Studio settings |
+| llama.cpp server | 8080 | `./server -m model.gguf --port 8080` |
+| vLLM | 8000 | `python -m vllm.entrypoints.openai.api_server` |
+| LocalAI | 8080 | `docker run -p 8080:8080 localai/localai` |
+| Jan | 1337 | Enable API server in Jan settings |
+
+**Check available models and server health:**
+
+```python
+from llm_optimizer.local import make_ollama_client
+
+local = make_ollama_client(model="llama3")
+
+# Check if server is running
+print(local.health_check())   # True or False
+
+# List available models
+print(local.list_models())    # ["llama3", "mistral", "gemma2"]
+
+# Usage stats
+print(local.stats())
+# {
+#   "base_url": "http://localhost:11434/v1",
+#   "model": "llama3",
+#   "total_requests": 14,
+#   "total_tokens": 2840,
+#   "server_reachable": True
+# }
+```
+
+**What works with local models:**
+
+| Feature | Works locally | Notes |
+|---|---|---|
+| Output cache | ✅ | Cache hits at zero cost |
+| Semantic cache | ✅ | Fuzzy matching works |
+| Cross-provider cache | ✅ | Share cache with cloud providers |
+| Prompt optimization | ✅ | Filler stripping reduces tokens |
+| Document parser | ✅ | PDF/DOCX/XLSX to Markdown |
+| History summarization | ✅ | Keeps conversations manageable |
+| Few-shot selector | ✅ | Dynamic example selection |
+| JSON auto-correction | ✅ | Fixes broken output |
+| Cost tracking | ✅ | Records requests (cost: $0.00) |
+| Streaming | ✅ | `client.stream()` works |
+| Prompt caching | ⚪ | Requires Anthropic/Bedrock |
+| Model routing | ⚪ | Use `force_model` instead |
+| Budget enforcement | ⚪ | Cost is already $0 |
+
+**Streaming with local models:**
+
+```python
+client = OptimizedClient(
+    local_client=make_ollama_client(model="llama3"),
+    preferred_provider=Provider.LOCAL,
+)
+
+with client.stream(
+    messages=[{"role": "user", "content": "Write a short story about clouds"}],
+    system="You are a creative writer.",
+) as stream:
+    for chunk in stream:
+        print(chunk, end="", flush=True)
+```
+
 
 ---
 

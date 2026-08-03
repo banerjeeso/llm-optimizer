@@ -123,16 +123,19 @@ class CostTracker:
         tokens_saved: int = 0,
         latency_ms: Optional[float] = None,
         tags: Optional[dict] = None,
+        cost_saved: float = 0.0,
     ) -> UsageRecord:
         """Record a usage event and return the record."""
         model = MODELS.get(model_key)
         model_id = model.model_id if model else model_key
 
         cost = 0.0
-        cost_saved = 0.0
+        _cost_saved_param = cost_saved
         if model:
             cost = model.estimate_cost(input_tokens, output_tokens, cached_tokens)
-            cost_saved = model.cache_savings(cached_tokens) if cached_tokens else 0.0
+            cost_saved = _cost_saved_param if _cost_saved_param > 0 else (
+                model.cache_savings(cached_tokens) if cached_tokens else 0.0
+            )
 
         rec = UsageRecord(
             timestamp=datetime.utcnow().isoformat(),

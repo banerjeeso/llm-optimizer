@@ -1,7 +1,7 @@
 {
   "_meta": {
-    "version": "2026-07-14",
-    "last_updated": "2026-07-14",
+    "version": "2026-07-15",
+    "last_updated": "2026-07-15",
     "warning": "Provider pricing changes without notice. Verify at provider pricing pages before relying on cost estimates.",
     "sources": {
       "anthropic": "https://www.anthropic.com/pricing",
@@ -29,7 +29,7 @@
       "max_output_tokens": 8192
     },
     "claude-haiku-3-5": {
-      "model_id": "claude-haiku-3-5-20241022",
+      "model_id": "claude-3-5-haiku-20241022",
       "provider": "anthropic",
       "display_name": "Claude Haiku 3.5",
       "input_cost_per_1m": 0.8,
@@ -148,7 +148,7 @@
       "max_output_tokens": 8192
     },
     "bedrock-claude-haiku-4-5": {
-      "model_id": "anthropic.claude-haiku-4-5-20251001-v1:0",
+      "model_id": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
       "provider": "bedrock",
       "display_name": "Claude Haiku 4.5 (Bedrock)",
       "input_cost_per_1m": 0.8,
@@ -166,7 +166,7 @@
       "cache_format": "bedrock_cachepoint"
     },
     "bedrock-claude-sonnet-4-5": {
-      "model_id": "anthropic.claude-sonnet-4-5-20250929-v1:0",
+      "model_id": "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
       "provider": "bedrock",
       "display_name": "Claude Sonnet 4.5 (Bedrock)",
       "input_cost_per_1m": 3.0,
@@ -183,6 +183,43 @@
       "max_output_tokens": 8192,
       "notes": "Bedrock prompt caching supported via cachePoint format. Min 4,096 tokens. Auto-translated from cache_control by llm-optimizer. TTL: 5m (default) or 1h (Claude 4.5 models). Automatic caching NOT supported on Bedrock \u2014 explicit checkpoints injected.",
       "cache_format": "bedrock_cachepoint"
+    },
+    "bedrock-claude-sonnet-4-6": {
+      "model_id": "global.anthropic.claude-sonnet-4-6",
+      "provider": "bedrock",
+      "display_name": "Claude Sonnet 4.6 (Bedrock)",
+      "input_cost_per_1m": 3.0,
+      "output_cost_per_1m": 15.0,
+      "cached_input_cost_per_1m": 0.3,
+      "context_window": 200000,
+      "supports_caching": true,
+      "supports_batch": true,
+      "complexity_tiers": [
+        "simple",
+        "medium",
+        "complex"
+      ],
+      "max_output_tokens": 8192,
+      "notes": "Cross-region inference profile for us-east-1"
+    },
+    "bedrock-claude-opus-4-5": {
+      "model_id": "us.anthropic.claude-opus-4-5-20251101-v1:0",
+      "provider": "bedrock",
+      "display_name": "Claude Opus 4.5 (Bedrock)",
+      "input_cost_per_1m": 5.0,
+      "output_cost_per_1m": 25.0,
+      "cached_input_cost_per_1m": 0.5,
+      "context_window": 200000,
+      "supports_caching": true,
+      "supports_batch": true,
+      "complexity_tiers": [
+        "simple",
+        "medium",
+        "complex",
+        "expert"
+      ],
+      "max_output_tokens": 8192,
+      "notes": "Cross-region inference profile for us-east-1"
     }
   }
 }

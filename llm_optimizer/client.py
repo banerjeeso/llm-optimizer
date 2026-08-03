@@ -297,6 +297,8 @@ class OptimizedClient:
                         request_type="output_cached",
                         optimizations_applied=optimizations,
                         tags=tags,
+                        tokens_saved=_cached.input_tokens + _cached.output_tokens,
+                        cost_saved=_cached.original_cost,
                     )
                 return _cached
         else:
@@ -508,6 +510,8 @@ class OptimizedClient:
                         request_type="output_cached",
                         optimizations_applied=optimizations,
                         tags=tags,
+                        tokens_saved=_cached.input_tokens + _cached.output_tokens,
+                        cost_saved=_cached.original_cost,
                     )
                 return _cached
         else:

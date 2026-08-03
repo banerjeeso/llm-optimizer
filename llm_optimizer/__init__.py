@@ -43,9 +43,10 @@ from .pii import PIIMasker, MaskingSession
 from .analytics import StreamingAnalyticsCollector, StreamAnalytics, wrap_stream_with_analytics
 from .few_shot import FewShotSelector, FewShotExample
 from .streaming import StreamResult
+from .local import LocalModelClient, make_local_client, make_ollama_client, make_lmstudio_client, make_vllm_client
 
-__version__ = "0.5.0"
-__author__ = "Your Team"
+__version__ = "0.4.2"
+__author__ = "Somnath Banerjee"
 
 __all__ = [
     # Main client

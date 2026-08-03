@@ -4,3 +4,9 @@ build/
 __pycache__/
 *.pyc
 .pypirc
+.vscode
+.venv
+.env
+run_test.py
+usage.jsonl
+pyrightconfig.json
