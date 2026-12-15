@@ -329,7 +329,7 @@ class TestDocumentParser:
         from llm_optimizer.document_parser import DocumentParser
         md_file = tmp_path / "readme.md"
         md_content = "# Title\n\n**Bold** and *italic* text."
-        md_file.write_text(md_content)
+        md_file.write_bytes(md_content.encode())
         parser = DocumentParser()
         doc = parser.parse(str(md_file))
         assert doc.markdown == md_content

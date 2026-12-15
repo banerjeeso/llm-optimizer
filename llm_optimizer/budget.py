@@ -28,7 +28,7 @@ so it survives restarts. Reset with client.reset_budget().
 import json
 import threading
 from dataclasses import dataclass, field
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -63,7 +63,7 @@ class BudgetState:
     total_spent: float = 0.0
     request_count: int = 0
     period_start: str = field(default_factory=lambda: date.today().isoformat())
-    last_reset: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    last_reset: str = field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None).isoformat())
 
     def to_dict(self) -> dict:
         return {
@@ -79,7 +79,7 @@ class BudgetState:
             total_spent=data.get("total_spent", 0.0),
             request_count=data.get("request_count", 0),
             period_start=data.get("period_start", date.today().isoformat()),
-            last_reset=data.get("last_reset", datetime.utcnow().isoformat()),
+            last_reset=data.get("last_reset", datetime.now(timezone.utc).replace(tzinfo=None).isoformat()),
         )
 
 

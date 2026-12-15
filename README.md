@@ -17,9 +17,9 @@ client.print_summary()
 # 💰 Total cost: $0.000842  |  Total saved: $0.007580  (90% savings)
 ```
 
-![tests](https://img.shields.io/badge/tests-234%20passing-brightgreen) ![python](https://img.shields.io/badge/python-3.10%2B-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+![tests](https://img.shields.io/badge/tests-245%20passing-brightgreen) ![python](https://img.shields.io/badge/python-3.10%2B-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
-> **v0.4.3** — Bedrock Converse API (Nova, Mistral, Llama support), Document Parser (PDF/DOCX/XLSX to Markdown), tracker cost_saved fix. See [CHANGELOG](#changelog).
+> **v0.4.5** — Packaging and docs cleanup on top of the v0.4.4 bug fixes (batched requests now get prompt caching; cost and savings can no longer go negative). Pricing data refreshed. See [CHANGELOG](#changelog).
 
 ---
 
@@ -31,13 +31,14 @@ client.print_summary()
 - [Streaming](#streaming)
 - [Error Handling and Fallback Behavior](#error-handling-and-fallback-behavior)
 - [Limitations](#limitations)
+- [Enterprise Features (upcoming)](#enterprise-features-upcoming)
 - [Configuration Reference](#configuration-reference)
 - [Pricing Data](#pricing-data)
 - [Available Models](#available-models)
 - [Test Suite](#test-suite)
 - [Project Structure](#project-structure)
 - [v0.4.3 — What's New](#v0.4.3--whats-new)
-- [Local Model Support](#19--local-model-support--ollama-lm-studio-vllm-llamacpp)																				 
+- [Local Model Support](#19--local-model-support--ollama-lm-studio-vllm-llamacpp)
 - [Changelog](#changelog)
 
 ---
@@ -110,7 +111,9 @@ response2 = client.complete(messages=[...], system=system)  # 90% cheaper
 ```
 
 **How it works:** The library injects `cache_control: {type: "ephemeral"}` on content
-blocks that exceed 1,024 tokens, respecting Anthropic's 4-breakpoint limit. For OpenAI,
+blocks that exceed the model's minimum (1,024 tokens; 2,048 for Haiku models), respecting
+Anthropic's 4-breakpoint limit. Batched requests (`client.queue()`) get the same injection
+since v0.4.4. For OpenAI,
 prefix caching is automatic on inputs ≥ 1,024 tokens — no markup needed.
 
 ---
@@ -184,7 +187,8 @@ result = opt.optimize(
 ### 4. 📦 Batch Processing — 50% off
 
 Queue non-urgent requests and submit via Anthropic's Message Batch API (50% cheaper,
-results within minutes to hours).
+results within minutes to hours). Batched requests also receive prompt-cache breakpoints
+(v0.4.4+), so the batch and cache discounts can stack.
 
 ```python
 client = OptimizedClient(
@@ -612,10 +616,28 @@ Both are implemented but not tested end-to-end in CI. Anthropic and Bedrock are
 the primary tested providers.
 
 **Enterprise features:**
-PII masking, compliance hashing, multi-tenant budgets, ROI reporting, cross-provider
-failover, rate limiting, corporate memory, and the enterprise proxy are available
-in `llm-optimizer-enterprise` — the companion package for corporate governance
-and compliance requirements.
+Multi-tenant budgets, chargeback reports, failover and compliance tooling are not part
+of this package. See [Enterprise Features (upcoming)](#enterprise-features-upcoming).
+
+**Haiku 5.5 long prompts:**
+Haiku 5.5 prices rise 5x above 100K input tokens. Tiered pricing is not modelled, so
+cost estimates for very long prompts will be too low.
+
+---
+
+## Enterprise Features (upcoming)
+
+A companion package, `llm-optimizer-enterprise`, is in preparation and will install on top
+of this library. It is aimed at teams running llm-optimizer across departments:
+
+- Multi-tenant budgets (company, department, user) and chargeback / ROI reports
+- Cross-provider failover and a priority-aware rate limiter
+- Compliance mode: salted cache keys and an audit log with no raw prompts
+- Corporate-memory (RAG) hook and a central proxy for shared deployments
+
+Not on PyPI yet. PII masking (`enable_pii_masking=True`) is already available in this
+package. v0.4.4 adds a cache-key hook so the enterprise package can use salted keys;
+default behaviour is unchanged.
 
 ---
 
@@ -708,7 +730,7 @@ Prices are stored in `llm_optimizer/pricing.json` — not hardcoded in source.
 ```python
 from llm_optimizer.models import pricing_info
 print(pricing_info())
-# {"version": "2026-07-14", "last_updated": "2026-07-14", "sources": {...}}
+# {"version": "2026-11-29", "last_updated": "2026-11-19", "sources": {...}}
 ```
 
 The library emits a `UserWarning` automatically if pricing data is older than 30 days.
@@ -718,12 +740,16 @@ Update by editing `pricing.json` and bumping `last_updated`.
 
 ## Available Models
 
-> ⚠️ Prices as of `pricing.json` version `2026-07-14`. Verify at provider pricing pages.
+> ⚠️ Prices as of `pricing.json` version `2026-11-29`. Anthropic rows were checked against a
+> third-party copy of Anthropic's pricing page dated 2026-11-19; OpenAI, Google and Bedrock rows
+> were not re-verified. Verify at provider pricing pages before financial decisions.
 
 | Key | Model | Provider | Input/1M | Cached/1M | Output/1M | Complexity |
 |---|---|---|---|---|---|---|
 | `claude-haiku-4-5` | Claude Haiku 4.5 | Anthropic | $1.00 | $0.10 | $5.00 | Simple, Medium |
-| `claude-haiku-3-5` | Claude Haiku 3.5 | Anthropic | $0.80 | $0.08 | $4.00 | Simple, Medium |
+| `claude-haiku-5-5` | Claude Haiku 5.5 | Anthropic | $0.10 | $0.01 | $0.50 | Simple, Medium |
+| `claude-sonnet-5-5` | Claude Sonnet 5.5 | Anthropic | $2.00 | $0.10 | $10.00 | Simple–Complex |
+| `claude-opus-5-5` | Claude Opus 5.5 | Anthropic | $4.00 | $0.20 | $20.00 | All |
 | `claude-sonnet-4` | Claude Sonnet 4.5 | Anthropic | $3.00 | $0.30 | $15.00 | Simple–Complex |
 | `claude-opus-4` | Claude Opus 4.5 | Anthropic | $5.00 | $0.50 | $25.00 | All |
 | `bedrock-claude-haiku-4-5` | Claude Haiku 4.5 (Bedrock) | AWS Bedrock | $0.80 | $0.08 | $4.00 | Simple, Medium |
@@ -732,6 +758,9 @@ Update by editing `pricing.json` and bumping `last_updated`.
 | `gpt-5` | GPT-5 | OpenAI | $2.50 | $0.25 | $15.00 | All |
 | `gemini-flash` | Gemini 2.5 Flash | Google | $0.30 | $0.03 | $2.50 | Simple, Medium |
 | `gemini-pro` | Gemini 2.5 Pro | Google | $1.25 | $0.125 | $10.00 | All |
+
+The 5.5 models are available with `model=` but are not yet in the automatic routing
+defaults, so routing behaviour is unchanged. Claude Haiku 3.5 was removed (retired).
 
 ---
 
@@ -746,7 +775,7 @@ python -m pytest tests/ -v -m "not integration"
 python -m pytest tests/ -v -m integration
 ```
 
-**What the 172 unit tests cover (no real API calls):**
+**What the 245 unit tests cover (no real API calls):**
 - Token estimation logic
 - Model pricing calculations and cost math
 - Heuristic routing decisions and regression cases
@@ -765,6 +794,9 @@ python -m pytest tests/ -v -m integration
 - Streaming analytics — chunk recording and finalize()
 - Cost tracker arithmetic, persistence, thread safety
 - Retry and fallback logic (mocked exceptions)
+- Bedrock Converse client and document parser (v0.4.1)
+- Local model client
+- v0.4.4 regressions: batch cache injection, usage totals, non-negative cost and savings
 
 **What unit tests do NOT cover (requires real API):**
 - Actual cache hits and cache write tokens from Anthropic
@@ -803,17 +835,20 @@ llm_optimizer/
 │
 ├── PROVIDER INTEGRATIONS
 │   ├── bedrock.py          AWS Bedrock client wrapper
+│   ├── bedrock_converse.py Bedrock Converse API (Claude, Nova, Mistral, Llama)
+│   ├── local.py            Local models via OpenAI-compatible servers
+│   ├── document_parser.py  PDF / DOCX / XLSX / CSV to Markdown
 │   └── streaming.py        Streaming — Anthropic, OpenAI, Bedrock
 │
 ├── OBSERVABILITY
 │   ├── tracker.py          Cost tracking + JSONL persistence
 │   ├── budget.py           Budget enforcement
+│   ├── pii.py              PII masking and re-hydration
 │   └── analytics.py        Streaming analytics — SSE-ready
 │
 ├── CONFIG
 │   ├── models.py           Model registry — loads from pricing.json
-│   ├── pricing.json        Externalized pricing with version stamp
-│   └── cli.py              llm-optimizer check / pricing-info
+│   └── pricing.json        Externalized pricing with version stamp
 
 examples/
 ├── 01_basic_usage.py
@@ -821,24 +856,40 @@ examples/
 └── 03_batch_processing.py
 
 tests/
-└── test_llm_optimizer.py   172 unit tests, all mocked
+├── test_llm_optimizer.py   core unit tests, all mocked
+├── test_v041.py            Converse API + document parser
+├── test_local.py           local model client
+└── test_v044_fixes.py      v0.4.4 regression tests
 ```
 
 ---
 
 ## Changelog
 
+### v0.4.5 — Packaging and docs cleanup
+
+- **Fixed:** removed `datetime.utcnow()` deprecation warnings (Python 3.12+). Timestamps keep the same naive-UTC ISO format, so existing usage and budget files still load
+- **Fixed:** `pyproject.toml` uses an SPDX license expression (`license = "MIT"`) and `setuptools>=77`, removing the build-time license deprecation warnings
+- **Docs:** README now includes the full changelog and an "Enterprise Features (upcoming)" section describing the planned `llm-optimizer-enterprise` companion package (not yet released)
+- Tests: 245 passing; the suite also passes with `DeprecationWarning` treated as an error
+
+### v0.4.4 — Bug fixes (reported by Vihaan Chowdhury, ComputeIQ)
+
+- **Fixed:** batched requests (`queue()`) now get `cache_control` injected, so the batch and prompt-cache discounts can stack
+- **Fixed:** Anthropic's `usage.input_tokens` excludes cache reads. Total input is now input + cache read + cache write, which removes negative cost and savings on real responses
+- **Hardened:** `CostTracker.record()` clamps cached tokens to input tokens; `estimate_cost()`, `cache_savings()` and `summary()` can no longer return negative values
+- **Changed:** the cache minimum is model-aware (Haiku 2,048 tokens; other models 1,024)
+- **Updated:** `pricing.json` adds Haiku 5.5, Sonnet 5.5 and Opus 5.5 and removes the retired Haiku 3.5. Anthropic prices were checked against a third-party copy of the pricing page; other providers were not re-verified
+- **Added:** a cache-key hook (`_cache_key_fn`) for the upcoming `llm-optimizer-enterprise` package; default behaviour unchanged
+- Tests: 243 passing (9 new regression tests)
+
 ### v0.4.3
 
--  Bedrock Converse API (Nova, Mistral, Llama support), Document Parser (PDF/DOCX/XLSX to Markdown), tracker cost_saved fix
+- Bedrock Converse API (Nova, Mistral, Llama support), Document Parser (PDF/DOCX/XLSX to Markdown), tracker cost_saved fix
 
 ### v0.4.2
 
 - Sanitize docs, examples, and tests — replace org-specific AWS profile names with generic placeholders; Bedrock integration tests read `AWS_PROFILE` from the environment
-
-### v0.4.1
-
-- BUG FIX
 
 ### v0.4.1
 
@@ -874,15 +925,14 @@ tests/
 - Bedrock cachePoint translation — auto-translates Anthropic `cache_control` → Bedrock `cachePoint` format
 - TTL preservation on Bedrock — fixes open LiteLLM bug (GitHub #20326, Feb 2026)
 - `make_bedrock_client()` accepts `enable_caching` and `cache_ttl` parameters
-- Correct model IDs matching Bedrock account format (`anthropic.claude-haiku-4-5-20251001-v1:0`)
+- Bedrock model IDs aligned with the account format of that release (later versions use the `global.` inference-profile IDs in `pricing.json`)
 - Negotiated discount support via `discount_pct`
 
 **Test suite: 172 tests — all unit tests, no real API calls required**
 
-> **Note:** PII masking, compliance hashing, multi-tenant budgets, ROI reporting,
-> cross-provider failover, rate limiting, corporate memory, and the enterprise proxy
-> are available in `llm-optimizer-enterprise` — the companion package for
-> corporate governance and compliance requirements.
+> **Note:** Multi-tenant budgets, ROI reporting, cross-provider failover, rate limiting,
+> compliance hashing, corporate memory and a central proxy are planned for the companion
+> package `llm-optimizer-enterprise` (upcoming). PII masking is already in this package.
 
 ---
 
@@ -979,7 +1029,7 @@ for chunk in client.stream(messages=[...], model_id=CONVERSE_MODELS["nova-pro"])
 |---|---|---|---|
 | `claude-haiku-4-5` | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Anthropic | Fast, cheap |
 | `claude-sonnet-4-5` | `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Anthropic | Best all-rounder |
-| `claude-sonnet-4-6` | `us.anthropic.claude-sonnet-4-6` | Anthropic | Org standard |
+| `claude-sonnet-4-6` | `us.anthropic.claude-sonnet-4-6` | Anthropic | Latest Sonnet 4.x |
 | `claude-opus-4-5` | `us.anthropic.claude-opus-4-5-20251101-v1:0` | Anthropic | Expert tasks |
 | `nova-micro` | `us.amazon.nova-micro-v1:0` | Amazon | Cheapest — text only |
 | `nova-lite` | `us.amazon.nova-lite-v1:0` | Amazon | Multimodal |

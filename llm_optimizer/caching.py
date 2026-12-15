@@ -15,6 +15,7 @@ from .tracker import estimate_tokens
 
 # Minimum tokens for a cache block to be worth caching
 ANTHROPIC_CACHE_MIN_TOKENS = 1024
+HAIKU_CACHE_MIN_TOKENS = 2048  # Haiku needs a longer prefix before caching applies
 MAX_CACHE_BREAKPOINTS = 4  # Anthropic limit
 
 
@@ -37,6 +38,7 @@ class CacheManager:
         messages: list[dict],
         system: Optional[str | list] = None,
         large_documents: Optional[list[str]] = None,
+        model_id: Optional[str] = None,
     ) -> tuple[list[dict], Optional[list[dict]]]:
         """
         Inject cache_control into Anthropic messages for maximum cache reuse.
@@ -55,12 +57,15 @@ class CacheManager:
 
         breakpoints_used = 0
         processed_messages = [m.copy() for m in messages]
+        min_tokens = self.min_tokens_to_cache
+        if model_id and "haiku" in model_id.lower():
+            min_tokens = max(min_tokens, HAIKU_CACHE_MIN_TOKENS)
 
         # 1. Cache system prompt
         system_blocks = self._wrap_system(system)
         if system_blocks and breakpoints_used < MAX_CACHE_BREAKPOINTS:
             system_text = " ".join(b.get("text", "") for b in system_blocks if b.get("type") == "text")
-            if estimate_tokens(system_text) >= self.min_tokens_to_cache:
+            if estimate_tokens(system_text) >= min_tokens:
                 system_blocks[-1]["cache_control"] = {"type": "ephemeral"}
                 breakpoints_used += 1
 
@@ -70,7 +75,7 @@ class CacheManager:
                 if breakpoints_used >= MAX_CACHE_BREAKPOINTS:
                     break
                 content = msg.get("content", "")
-                if isinstance(content, str) and estimate_tokens(content) >= self.min_tokens_to_cache:
+                if isinstance(content, str) and estimate_tokens(content) >= min_tokens:
                     processed_messages[i]["content"] = [
                         {"type": "text", "text": content, "cache_control": {"type": "ephemeral"}}
                     ]
@@ -82,7 +87,7 @@ class CacheManager:
             cache_index = int(len(processed_messages) * 0.66)
             msg = processed_messages[cache_index]
             content = msg.get("content", "")
-            if isinstance(content, str) and estimate_tokens(content) >= self.min_tokens_to_cache:
+            if isinstance(content, str) and estimate_tokens(content) >= min_tokens:
                 processed_messages[cache_index]["content"] = [
                     {"type": "text", "text": content, "cache_control": {"type": "ephemeral"}}
                 ]
@@ -91,7 +96,7 @@ class CacheManager:
                 last_block = content[-1]
                 if last_block.get("type") == "text":
                     block_text = last_block.get("text", "")
-                    if estimate_tokens(block_text) >= self.min_tokens_to_cache:
+                    if estimate_tokens(block_text) >= min_tokens:
                         content[-1] = {**last_block, "cache_control": {"type": "ephemeral"}}
                         processed_messages[cache_index]["content"] = content
                         breakpoints_used += 1

@@ -45,7 +45,7 @@ from .few_shot import FewShotSelector, FewShotExample
 from .streaming import StreamResult
 from .local import LocalModelClient, make_local_client, make_ollama_client, make_lmstudio_client, make_vllm_client
 
-__version__ = "0.4.2"
+__version__ = "0.4.5"
 __author__ = "Somnath Banerjee"
 
 __all__ = [

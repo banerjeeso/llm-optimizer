@@ -138,7 +138,9 @@ class OptimizedClient:
             persist_path=persist_budget,
         ) if any(x is not None for x in [max_cost_per_request, monthly_budget, total_budget]) else None
 
-        # Output cache
+        # Output cache. The key function is a hook so companion packages
+        # (e.g. llm-optimizer-enterprise) can substitute a salted/HMAC key.
+        self._cache_key_fn = make_cache_key
         self.output_cache = OutputCache(
             backend=output_cache_backend,
             ttl_seconds=output_cache_ttl,
@@ -279,7 +281,7 @@ class OptimizedClient:
 
         # Output cache check — return cached response at zero cost
         if self.output_cache:
-            _cache_key = make_cache_key(
+            _cache_key = self._cache_key_fn(
                 model_id=model or "auto",
                 messages=messages,
                 system=system,
@@ -492,7 +494,7 @@ class OptimizedClient:
 
         # Output cache check — return cached response at zero cost
         if self.output_cache:
-            _cache_key = make_cache_key(
+            _cache_key = self._cache_key_fn(
                 model_id=model or "auto",
                 messages=messages,
                 system=system,
@@ -607,6 +609,12 @@ class OptimizedClient:
                 model_to_use = MODELS[model_key].model_id
             else:
                 model_to_use = "claude-haiku-4-5-20251001"
+        # Inject cache_control so batched requests get the same prompt-caching
+        # discount as live ones (batch + cache discounts stack on Anthropic).
+        if self.cache_manager.enabled:
+            messages, system = self.cache_manager.prepare_anthropic_messages(
+                messages=messages, system=system, model_id=model_to_use,
+            )
         return self.batcher.add(
             custom_id=custom_id, messages=messages, model=model_to_use,
             system=system, max_tokens=max_tokens,
@@ -887,15 +895,25 @@ class OptimizedClient:
 
     @staticmethod
     def _extract_usage(response) -> tuple[int, int, int]:
-        if hasattr(response, "usage"):
-            usage = response.usage
-            return (
-                getattr(usage, "input_tokens", 0) or 0,
-                getattr(usage, "output_tokens", 0) or 0,
-                getattr(usage, "cache_read_input_tokens", 0) or 0,
-            )
-        if hasattr(response, "usage") and hasattr(response.usage, "prompt_tokens"):
-            usage = response.usage
-            cached = getattr(getattr(usage, "prompt_tokens_details", None), "cached_tokens", 0)
-            return usage.prompt_tokens, usage.completion_tokens, cached or 0
-        return 0, 0, 0
+        """
+        Return (total_input_tokens, output_tokens, cache_read_tokens).
+
+        Anthropic reports input_tokens EXCLUDING cache reads/writes, so total
+        prompt size is input + cache_read + cache_creation. OpenAI-style usage
+        reports prompt_tokens as the total, with cached_tokens a subset.
+        Normalising here keeps cached <= input everywhere downstream.
+        """
+        usage = getattr(response, "usage", None)
+        if usage is None:
+            return 0, 0, 0
+
+        def _n(name: str) -> int:
+            v = getattr(usage, name, 0)
+            return v if isinstance(v, int) and not isinstance(v, bool) else 0
+
+        if isinstance(getattr(usage, "prompt_tokens", None), int):
+            details = getattr(usage, "prompt_tokens_details", None)
+            cached = getattr(details, "cached_tokens", 0)
+            return _n("prompt_tokens"), _n("completion_tokens"), cached if isinstance(cached, int) else 0
+        read = _n("cache_read_input_tokens")
+        return _n("input_tokens") + read + _n("cache_creation_input_tokens"), _n("output_tokens"), read

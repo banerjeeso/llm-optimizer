@@ -7,7 +7,7 @@ import time
 import json
 import threading
 from dataclasses import dataclass, field, asdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -129,16 +129,21 @@ class CostTracker:
         model = MODELS.get(model_key)
         model_id = model.model_id if model else model_key
 
+        input_tokens = max(0, input_tokens)
+        output_tokens = max(0, output_tokens)
+        cached_tokens = max(0, min(cached_tokens, input_tokens))  # cannot cache more than was sent
+
         cost = 0.0
         _cost_saved_param = cost_saved
         if model:
-            cost = model.estimate_cost(input_tokens, output_tokens, cached_tokens)
+            cost = max(0.0, model.estimate_cost(input_tokens, output_tokens, cached_tokens))
             cost_saved = _cost_saved_param if _cost_saved_param > 0 else (
                 model.cache_savings(cached_tokens) if cached_tokens else 0.0
             )
+        cost_saved = max(0.0, cost_saved)
 
         rec = UsageRecord(
-            timestamp=datetime.utcnow().isoformat(),
+            timestamp=datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
             model_key=model_key,
             model_id=model_id,
             input_tokens=input_tokens,
@@ -167,7 +172,7 @@ class CostTracker:
                 return {"total_requests": 0, "total_cost_usd": 0.0}
 
             total_cost = sum(r.cost_usd for r in self._records)
-            total_saved = sum(r.cost_saved for r in self._records)
+            total_saved = max(0.0, sum(r.cost_saved for r in self._records))
             total_input = sum(r.input_tokens for r in self._records)
             total_output = sum(r.output_tokens for r in self._records)
             total_cached = sum(r.cached_tokens for r in self._records)

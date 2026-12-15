@@ -48,6 +48,7 @@ class ModelConfig:
     max_output_tokens: int = 8192
 
     def estimate_cost(self, input_tokens: int, output_tokens: int, cached_tokens: int = 0) -> float:
+        cached_tokens = max(0, min(cached_tokens, input_tokens))
         fresh_input = input_tokens - cached_tokens
         cost = (
             (fresh_input / 1_000_000) * self.input_cost_per_1m
@@ -57,6 +58,7 @@ class ModelConfig:
         return round(cost, 8)
 
     def cache_savings(self, input_tokens: int) -> float:
+        input_tokens = max(0, input_tokens)
         full_cost = (input_tokens / 1_000_000) * self.input_cost_per_1m
         cached_cost = (input_tokens / 1_000_000) * self.cached_input_cost_per_1m
         return round(full_cost - cached_cost, 8)

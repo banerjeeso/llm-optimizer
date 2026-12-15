@@ -1,15 +1,16 @@
 {
   "_meta": {
-    "version": "2026-07-15",
-    "last_updated": "2026-07-15",
+    "version": "2026-11-29",
+    "last_updated": "2026-11-19",
     "warning": "Provider pricing changes without notice. Verify at provider pricing pages before relying on cost estimates.",
     "sources": {
-      "anthropic": "https://www.anthropic.com/pricing",
+      "anthropic": "https://platform.claude.com/docs/en/about-claude/pricing",
       "openai": "https://openai.com/pricing",
       "google": "https://ai.google.dev/pricing",
       "bedrock": "https://aws.amazon.com/bedrock/pricing/"
     },
-    "bedrock_note": "Bedrock prices = AWS list price. If your account has a negotiated discount (e.g. 16%), set discount_pct in BedrockClient to apply it to cost estimates."
+    "bedrock_note": "Bedrock prices = AWS list price. If your account has a negotiated discount (e.g. 16%), set discount_pct in BedrockClient to apply it to cost estimates.",
+    "verification": "Anthropic direct prices taken from a third-party reproduction of Anthropic's pricing page dated 2026-11-19 (platform.claude.com was not reachable when this file was prepared). OpenAI, Google and Bedrock rows were NOT re-verified and may be stale."
   },
   "models": {
     "claude-haiku-4-5": {
@@ -19,22 +20,6 @@
       "input_cost_per_1m": 1.0,
       "output_cost_per_1m": 5.0,
       "cached_input_cost_per_1m": 0.1,
-      "context_window": 200000,
-      "supports_caching": true,
-      "supports_batch": true,
-      "complexity_tiers": [
-        "simple",
-        "medium"
-      ],
-      "max_output_tokens": 8192
-    },
-    "claude-haiku-3-5": {
-      "model_id": "claude-3-5-haiku-20241022",
-      "provider": "anthropic",
-      "display_name": "Claude Haiku 3.5",
-      "input_cost_per_1m": 0.8,
-      "output_cost_per_1m": 4.0,
-      "cached_input_cost_per_1m": 0.08,
       "context_window": 200000,
       "supports_caching": true,
       "supports_batch": true,
@@ -220,6 +205,58 @@
       ],
       "max_output_tokens": 8192,
       "notes": "Cross-region inference profile for us-east-1"
+    },
+    "claude-haiku-5-5": {
+      "model_id": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "display_name": "Claude Haiku 5.5",
+      "input_cost_per_1m": 0.1,
+      "output_cost_per_1m": 0.5,
+      "cached_input_cost_per_1m": 0.01,
+      "context_window": 200000,
+      "supports_caching": true,
+      "supports_batch": true,
+      "complexity_tiers": [
+        "simple",
+        "medium"
+      ],
+      "max_output_tokens": 64000,
+      "notes": "Prices apply to prompts up to 100K tokens; above that every rate is 5x. Tiered pricing is not modelled by llm-optimizer, so estimates above 100K input tokens are too low."
+    },
+    "claude-sonnet-5-5": {
+      "model_id": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "display_name": "Claude Sonnet 5.5",
+      "input_cost_per_1m": 2.0,
+      "output_cost_per_1m": 10.0,
+      "cached_input_cost_per_1m": 0.1,
+      "context_window": 200000,
+      "supports_caching": true,
+      "supports_batch": true,
+      "complexity_tiers": [
+        "simple",
+        "medium",
+        "complex"
+      ],
+      "max_output_tokens": 64000
+    },
+    "claude-opus-5-5": {
+      "model_id": "claude-opus-5-5",
+      "provider": "anthropic",
+      "display_name": "Claude Opus 5.5",
+      "input_cost_per_1m": 4.0,
+      "output_cost_per_1m": 20.0,
+      "cached_input_cost_per_1m": 0.2,
+      "context_window": 200000,
+      "supports_caching": true,
+      "supports_batch": true,
+      "complexity_tiers": [
+        "simple",
+        "medium",
+        "complex",
+        "expert"
+      ],
+      "max_output_tokens": 64000
     }
   }
-}
+}

@@ -20,7 +20,7 @@ import json
 import uuid
 import threading
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 
@@ -37,7 +37,7 @@ class BatchRequest:
     max_tokens: int = 1024
     temperature: float = 0.0
     metadata: dict = field(default_factory=dict)
-    added_at: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    added_at: str = field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None).isoformat())
 
 
 @dataclass

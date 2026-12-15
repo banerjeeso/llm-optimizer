@@ -644,11 +644,11 @@ class TestBedrockClient:
 
     def test_correct_haiku_model_id(self):
         """Company uses this exact Bedrock model ID for Haiku."""
-        assert MODELS["bedrock-claude-haiku-4-5"].model_id == "anthropic.claude-haiku-4-5-20251001-v1:0"
+        assert MODELS["bedrock-claude-haiku-4-5"].model_id == "global.anthropic.claude-haiku-4-5-20251001-v1:0"
 
     def test_correct_sonnet_model_id(self):
         """Company uses this exact Bedrock model ID for Sonnet."""
-        assert MODELS["bedrock-claude-sonnet-4-5"].model_id == "anthropic.claude-sonnet-4-5-20250929-v1:0"
+        assert MODELS["bedrock-claude-sonnet-4-5"].model_id == "global.anthropic.claude-sonnet-4-5-20250929-v1:0"
 
     def test_bedrock_haiku_pricing(self):
         """Bedrock Haiku 4.5 AWS list price."""
